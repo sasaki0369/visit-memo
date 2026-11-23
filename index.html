@@ -737,6 +737,15 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
 
   function genId(){ return "v" + Date.now() + Math.random().toString(36).slice(2,8); }
 
+  // 集計用：同じ日に同じ訪問先（分類・訪問先が同じ）を複数回訪れても1回と数える
+  function uniqueVisits(arr){
+    const seen = {};
+    return arr.filter(function(v){
+      const k = (v.date||"")+"|"+(v.category||"")+"|"+(v.place||"");
+      if(seen[k]) return false;
+      seen[k] = true; return true;
+    });
+  }
   // 起動直後にFirebase接続前の状態で書き込むと端末内にだけ保存されてしまうため止める
   function writeBlocked(){
     if(firebaseConfigured && !firebaseReady){
@@ -918,7 +927,7 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
   function renderPrefOptions(){
     const counts = {};
     PREF_LIST.forEach(function(p){ counts[p] = 0; });
-    Object.values(visits).forEach(function(v){ if(v.category!==ZENPAKU && v.pref && counts.hasOwnProperty(v.pref)) counts[v.pref]++; });
+    uniqueVisits(Object.values(visits)).forEach(function(v){ if(v.category!==ZENPAKU && v.pref && counts.hasOwnProperty(v.pref)) counts[v.pref]++; });
 
     const withVisits = PREF_LIST.filter(function(p){ return counts[p]>0; })
       .sort(function(a,b){ return counts[b]-counts[a]; });
@@ -1162,12 +1171,12 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
       return;
     }
 
-    // 日付・分類・訪問先が一致する既存レコードがあれば、新規作成せずそちらへ統合する
+    // 日付・分類・訪問先・訪問順がすべて一致する既存レコードがあれば（二重登録）、新規作成せずそちらへ統合する。訪問順が違えば同日の再訪として別レコードにする
     let id = editingId;
     if(!id){
       const dup = Object.entries(visits).find(function(e){
         const v = e[1];
-        return v.date===date && v.category===category && v.place===place;
+        return v.date===date && v.category===category && v.place===place && (v.order==null ? null : v.order)===order;
       });
       if(dup) id = dup[0];
     }
@@ -1590,7 +1599,7 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
     entries.forEach(function(e){
       const id = e[0], v = e[1];
       if(!v || !v.date) return;
-      const key = v.date+"|"+(v.category||"")+"|"+(v.place||"");
+      const key = v.date+"|"+(v.category||"")+"|"+(v.place||"")+"|"+(v.order==null ? "" : v.order);
       if(!groups[key]) groups[key] = [];
       groups[key].push({ id: id, v: v });
     });
@@ -1820,7 +1829,7 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
 
     // 初台（参考）行：先頭に表示し、合計からは除外
     const hqCounts = new Array(12).fill(0);
-    Object.values(visits).forEach(function(v){
+    uniqueVisits(Object.values(visits)).forEach(function(v){
       if(v.category==="初台" && v.date && v.date>=range.start && v.date<=range.end){
         hqCounts[fiscalMonthIndex(v.date)]++;
       }
@@ -1834,7 +1843,7 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
     tbody.appendChild(hqTr);
 
     // 通常分類（初台除く）
-    const yearArrNoHq = Object.values(visits).filter(function(v){
+    const yearArrNoHq = uniqueVisits(Object.values(visits)).filter(function(v){
       return v.date && v.date>=range.start && v.date<=range.end && v.category && v.category !== "初台";
     });
     const colTotals = new Array(12).fill(0);
@@ -1861,7 +1870,7 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
   }
 
   function renderAggregation(){
-    const arr = Object.values(visits).filter(function(v){ return !!v.date && v.category && v.category !== "初台" && v.category !== ZENPAKU; });
+    const arr = uniqueVisits(Object.values(visits)).filter(function(v){ return !!v.date && v.category && v.category !== "初台" && v.category !== ZENPAKU; });
 
     const fySet = new Set();
     Object.values(visits).forEach(function(v){ if(v.date) fySet.add(getFiscalYear(v.date)); });
@@ -1969,7 +1978,7 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
     const offset = parseInt(reportWeekSel.value, 10) || 0;
     const range = getWeekRange(offset);
     const reportCategories = CATEGORIES;
-    const arr = Object.values(visits).filter(function(v){ return !!v.date && v.category; });
+    const arr = uniqueVisits(Object.values(visits)).filter(function(v){ return !!v.date && v.category; });
 
     const weekArr = arr.filter(function(v){ return v.date>=range.start && v.date<=range.end; });
     const cumArr = arr.filter(function(v){ return v.date>=reportConfig.startDate && v.date<=range.end; });
@@ -2139,7 +2148,7 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
   function computePrefCounts(){
     const counts = {};
     PREF_LIST.forEach(function(p){ counts[p]=0; });
-    Object.values(visits).forEach(function(v){
+    uniqueVisits(Object.values(visits)).forEach(function(v){
       if(v.category==="初台" || v.category===ZENPAKU) return;
       if(v.pref && counts.hasOwnProperty(v.pref)) counts[v.pref]++;
     });
