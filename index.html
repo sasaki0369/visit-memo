@@ -196,7 +196,10 @@
   .travel-row{ border:1px solid var(--line); border-radius:8px; padding:6px 8px; margin-bottom:6px; background:#fff; }
   .travel-row.trip{ border-left:4px solid #5B5F97; background:#F6F6FB; }
   .travel-head{ display:flex; align-items:center; gap:6px; font-size:12px; font-weight:700; color:var(--accent-deep); margin-bottom:3px; }
-  .travel-head .copy-mini{ margin-left:auto; font-size:11px; padding:2px 8px; border:1px solid var(--accent); color:var(--accent); background:#fff; border-radius:6px; cursor:pointer; }
+  .travel-head .claim-btn{ margin-left:auto; font-size:12px; font-weight:700; padding:4px 12px; border:1px solid var(--accent); color:var(--accent); background:#fff; border-radius:6px; cursor:pointer; }
+  .travel-head .claim-btn.on{ background:#6B6B6B; border-color:#6B6B6B; color:#fff; }
+  .travel-row.claimed{ background:#E6E6E6; border-color:#CFCFCF; }
+  .travel-row.claimed .travel-head > span, .travel-row.claimed .travel-route{ opacity:.45; filter:grayscale(1); }
   .travel-route{ display:flex; flex-wrap:wrap; align-items:center; gap:2px 4px; font-size:13.5px; }
   .travel-route .st{ font-weight:700; }
   .zen-tag{ font-size:10px; font-weight:700; color:#fff; background:var(--gold); border-radius:4px; padding:0 4px; margin-right:3px; }
@@ -573,7 +576,6 @@
           <label style="font-weight:400;display:flex;gap:6px;align-items:center;margin-top:8px;"><input type="checkbox" id="travelSkipHq"> 初台のみの日を除く</label>
         </div>
       </div>
-      <div class="btn-row"><button class="btn secondary block" id="travelCopyAll">この月の全件をコピー</button></div>
       <div class="travel-sum" id="travelSum"></div>
       <div id="travelList"></div>
     </div>
@@ -754,6 +756,24 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
     }
     return false;
   }
+  // 旅費申請済みの管理（Firebase: visitLog/travelClaims/<キー> = true）
+  const CLAIMS_KEY = "houmonroku_claims_v1";
+  let travelClaims = {};
+  try{ travelClaims = JSON.parse(safeStorage.getItem(CLAIMS_KEY) || "{}") || {}; }catch(e){ travelClaims = {}; }
+  function saveClaimsLocal(){ safeStorage.setItem(CLAIMS_KEY, JSON.stringify(travelClaims)); }
+  function claimKey(u){ return u.start+"_"+u.type; }
+  function toggleClaim(u){
+    if(writeBlocked()) return;
+    const k = claimKey(u);
+    const next = !travelClaims[k];
+    if(firebaseReady){
+      if(next) db.ref("visitLog/travelClaims/"+k).set(true);
+      else db.ref("visitLog/travelClaims/"+k).remove();
+    }
+    if(next) travelClaims[k] = true; else delete travelClaims[k];
+    saveClaimsLocal();
+    renderTravel();
+  }
   // 高速表示用キャッシュ（画像を除いた訪問データ）
   const CACHE_KEY = "houmonroku_cache_v2";
   function saveCache(){
@@ -835,6 +855,11 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
       visits = snap.val() || {};
       saveCache();
       renderAll();
+    });
+    db.ref("visitLog/travelClaims").on("value", function(snap){
+      travelClaims = snap.val() || {};
+      saveClaimsLocal();
+      if(document.getElementById("tab-travel").classList.contains("active")) renderTravel();
     });
     db.ref("visitLog/settings/reportConfig").on("value", function(snap){
       reportConfig = mergeReportConfig(snap.val());
@@ -2449,12 +2474,13 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
     listEl.innerHTML = "";
     const tripN = units.filter(function(u){ return u.type==="trip"; }).length;
     document.getElementById("travelSum").textContent = units.length===0 ? "この月の申請対象はありません" :
-      "計"+units.length+"件（日帰り"+(units.length-tripN)+"件・宿泊出張"+tripN+"件）";
+      "計"+units.length+"件（日帰り"+(units.length-tripN)+"件・宿泊出張"+tripN+"件）　申請済"+units.filter(function(u){ return travelClaims[claimKey(u)]; }).length+"件・未申請"+units.filter(function(u){ return !travelClaims[claimKey(u)]; }).length+"件";
     units.forEach(function(u){
       const row = document.createElement("div");
-      row.className = "travel-row"+(u.type==="trip" ? " trip" : "");
+      const claimed = !!travelClaims[claimKey(u)];
+      row.className = "travel-row"+(u.type==="trip" ? " trip" : "")+(claimed ? " claimed" : "");
       const stops = buildRouteStops(u);
-      let html = '<div class="travel-head"><span>'+escapeHtml(unitLabel(u))+'</span>'+(u.start>todayStr() ? '<span class="tag-future">予定</span>' : '')+'<button class="copy-mini" type="button">コピー</button></div><div class="travel-route">';
+      let html = '<div class="travel-head"><span>'+escapeHtml(unitLabel(u))+'</span>'+(u.start>todayStr() ? '<span class="tag-future">予定</span>' : '')+'<button class="claim-btn" type="button"></button></div><div class="travel-route">';
       html += '<span class="home">'+HOME_STATION+'</span>';
       let lastDate = null;
       stops.forEach(function(s){
@@ -2467,25 +2493,15 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
       });
       html += '<span class="arrow">→</span><span class="home">'+HOME_STATION+'</span></div>';
       row.innerHTML = html;
-      row.querySelector(".copy-mini").addEventListener("click", function(e){
-        const btn = e.target;
-        copyTextToClipboard(unitText(u), function(){
-          btn.textContent = "コピー済"; setTimeout(function(){ btn.textContent = "コピー"; }, 1500);
-        });
-      });
+      const cb = row.querySelector(".claim-btn");
+      cb.textContent = claimed ? "✓ 申請済" : "申請済";
+      if(claimed) cb.classList.add("on");
+      cb.addEventListener("click", function(){ toggleClaim(u); });
       listEl.appendChild(row);
     });
   }
   document.getElementById("travelMonth").addEventListener("change", renderTravel);
   document.getElementById("travelSkipHq").addEventListener("change", renderTravel);
-  document.getElementById("travelCopyAll").addEventListener("click", function(){
-    const btn = document.getElementById("travelCopyAll");
-    const text = travelUnitsForMonth().map(unitText).join("\n");
-    copyTextToClipboard(text, function(){
-      const o = btn.textContent; btn.textContent = "コピーしました！";
-      setTimeout(function(){ btn.textContent = o; }, 1500);
-    });
-  });
 
   function renderAll(){
     renderPrefOptions();
