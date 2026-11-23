@@ -739,6 +739,26 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
 
   function genId(){ return "v" + Date.now() + Math.random().toString(36).slice(2,8); }
 
+  // 県ごとの訪問回数：同じ宿泊出張（連続した出張）の中で同じ県を何度訪れても1回と数える
+  function countPrefVisits(excludeHq){
+    const counts = {};
+    PREF_LIST.forEach(function(p){ counts[p]=0; });
+    const trips = computeTrips();
+    const seenTripPref = {};
+    uniqueVisits(Object.values(visits)).forEach(function(v){
+      if(v.category===ZENPAKU) return;
+      if(excludeHq && v.category==="初台") return;
+      if(!v.pref || !counts.hasOwnProperty(v.pref)) return;
+      const trip = v.date ? findTripForDate(v.date, trips) : null;
+      if(trip){
+        const k = trip.start+"|"+v.pref;
+        if(seenTripPref[k]) return;
+        seenTripPref[k] = true;
+      }
+      counts[v.pref]++;
+    });
+    return counts;
+  }
   // 集計用：同じ日に同じ訪問先（分類・訪問先が同じ）を複数回訪れても1回と数える
   function uniqueVisits(arr){
     const seen = {};
@@ -950,9 +970,7 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
   let prefOrderCache = PREF_LIST.slice();
 
   function renderPrefOptions(){
-    const counts = {};
-    PREF_LIST.forEach(function(p){ counts[p] = 0; });
-    uniqueVisits(Object.values(visits)).forEach(function(v){ if(v.category!==ZENPAKU && v.pref && counts.hasOwnProperty(v.pref)) counts[v.pref]++; });
+    const counts = countPrefVisits(false);
 
     const withVisits = PREF_LIST.filter(function(p){ return counts[p]>0; })
       .sort(function(a,b){ return counts[b]-counts[a]; });
@@ -2171,13 +2189,7 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
   let selectedPref = null;
 
   function computePrefCounts(){
-    const counts = {};
-    PREF_LIST.forEach(function(p){ counts[p]=0; });
-    uniqueVisits(Object.values(visits)).forEach(function(v){
-      if(v.category==="初台" || v.category===ZENPAKU) return;
-      if(v.pref && counts.hasOwnProperty(v.pref)) counts[v.pref]++;
-    });
-    return counts;
+    return countPrefVisits(true);
   }
 
   function colorForRatio(r){
