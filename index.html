@@ -196,7 +196,10 @@
   .travel-row{ border:1px solid var(--line); border-radius:8px; padding:6px 8px; margin-bottom:6px; background:#fff; }
   .travel-row.trip{ border-left:4px solid #5B5F97; background:#F6F6FB; }
   .travel-head{ display:flex; align-items:center; gap:6px; font-size:12px; font-weight:700; color:var(--accent-deep); margin-bottom:3px; }
-  .travel-head .claim-btn{ margin-left:auto; font-size:12px; font-weight:700; padding:4px 12px; border:1px solid var(--accent); color:var(--accent); background:#fff; border-radius:6px; cursor:pointer; }
+  .travel-head .head-btns{ margin-left:auto; display:flex; gap:6px; }
+  .travel-head .route-copy-btn{ font-size:12px; font-weight:700; padding:4px 10px; border:1px solid var(--accent); color:#fff; background:var(--accent); border-radius:6px; cursor:pointer; }
+  .travel-row.claimed .route-copy-btn{ background:#fff; color:#6B6B6B; border-color:#999; }
+  .travel-head .claim-btn{ font-size:12px; font-weight:700; padding:4px 12px; border:1px solid var(--accent); color:var(--accent); background:#fff; border-radius:6px; cursor:pointer; }
   .travel-head .claim-btn.on{ background:#6B6B6B; border-color:#6B6B6B; color:#fff; }
   .travel-row.claimed{ background:#E6E6E6; border-color:#CFCFCF; }
   .travel-row.claimed .travel-head > span, .travel-row.claimed .travel-route{ opacity:.45; filter:grayscale(1); }
@@ -2492,7 +2495,7 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
       const claimed = !!travelClaims[claimKey(u)];
       row.className = "travel-row"+(u.type==="trip" ? " trip" : "")+(claimed ? " claimed" : "");
       const stops = buildRouteStops(u);
-      let html = '<div class="travel-head"><span>'+escapeHtml(unitLabel(u))+'</span>'+(u.start>todayStr() ? '<span class="tag-future">予定</span>' : '')+'<button class="claim-btn" type="button"></button></div><div class="travel-route">';
+      let html = '<div class="travel-head"><span>'+escapeHtml(unitLabel(u))+'</span>'+(u.start>todayStr() ? '<span class="tag-future">予定</span>' : '')+'<span class="head-btns">'+'<button class="route-copy-btn" type="button">ルートコピー</button>'+'<button class="claim-btn" type="button"></button></span></div><div class="travel-route">';
       html += '<span class="home">'+HOME_STATION+'</span>';
       let lastDate = null;
       stops.forEach(function(s){
@@ -2505,6 +2508,17 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
       });
       html += '<span class="arrow">→</span><span class="home">'+HOME_STATION+'</span></div>';
       row.innerHTML = html;
+      const rc = row.querySelector(".route-copy-btn");
+      if(rc){
+        rc.addEventListener("click", function(){
+          const names = buildRouteStops(u).filter(function(st){ return !st.zen; }).map(function(st){ return st.name; })
+            .filter(function(n,i,a){ return i===0 || n!==a[i-1]; });
+          copyTextToClipboard(names.join("・"), function(){
+            rc.textContent = "コピーしました！";
+            setTimeout(function(){ rc.textContent = "ルートコピー"; }, 1500);
+          });
+        });
+      }
       const cb = row.querySelector(".claim-btn");
       cb.textContent = claimed ? "✓ 申請済" : "申請済";
       if(claimed) cb.classList.add("on");
