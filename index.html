@@ -194,6 +194,9 @@
   .order-btn:active{ background:var(--accent-bg); }
   .tag-night{ font-size:11px; font-weight:700; color:#fff; background:#5B5F97; border-radius:20px; padding:2px 9px; white-space:nowrap; }
   .tag-night.cont{ background:#8C90C4; }
+  .tag-taxi{ font-size:11px; font-weight:700; color:#7A5B12; background:#FBEFC8; border-radius:20px; padding:2px 9px; white-space:nowrap; }
+  .travel-route .taxi{ font-size:11.5px; font-weight:700; color:#7A5B12; background:#FBEFC8; border-radius:4px; padding:0 5px; margin-left:3px; }
+  .travel-head .taxi-sum{ font-size:12px; font-weight:700; color:#7A5B12; background:#FBEFC8; border-radius:20px; padding:2px 9px; }
   .tag-station{ font-size:11px; color:var(--ink-soft); border:1px solid var(--line); border-radius:20px; padding:1px 8px; white-space:nowrap; }
   .travel-row{ border:1px solid var(--line); border-radius:8px; padding:6px 8px; margin-bottom:6px; background:#fff; }
   .travel-row.trip{ border-left:4px solid #5B5F97; background:#F6F6FB; }
@@ -448,6 +451,10 @@
           <label>宿泊数（泊）</label>
           <button type="button" id="f-nights-btn" class="order-btn" data-value="0">0</button>
         </div>
+      </div>
+      <div class="field">
+        <label>タクシー代（円）<span style="font-weight:400;color:var(--ink-soft);"> 利用した場合のみ</span></label>
+        <input type="number" id="f-taxi" inputmode="numeric" min="0" step="10" placeholder="例）1800">
       </div>
       <div class="field">
         <label>目的</label>
@@ -764,6 +771,7 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
     });
     return counts;
   }
+  function yen(n){ return "¥"+(Number(n)||0).toLocaleString("ja-JP"); }
   // 集計用：同じ日に同じ訪問先（分類・訪問先が同じ）を複数回訪れても1回と数える
   function uniqueVisits(arr){
     const seen = {};
@@ -1211,6 +1219,7 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
     const place = document.getElementById("f-place").value.trim();
     const station = document.getElementById("f-station").value.trim();
     const nights = nightsCtl.get();
+    const taxi = Math.max(0, parseInt(document.getElementById("f-taxi").value, 10) || 0);
     const purpose = document.getElementById("f-purpose").value.trim();
     const memo = document.getElementById("f-memo").value.trim();
     const images = currentImages.slice();
@@ -1230,7 +1239,7 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
     }
     if(!id) id = genId();
 
-    const data = { date: date, pref: pref, category: category, order: order, place: place, station: station, nights: nights, purpose: purpose, memo: memo, images: images, createdAt: (visits[id] && visits[id].createdAt) || Date.now() };
+    const data = { date: date, pref: pref, category: category, order: order, place: place, station: station, nights: nights, taxi: taxi, purpose: purpose, memo: memo, images: images, createdAt: (visits[id] && visits[id].createdAt) || Date.now() };
     upsertVisit(id, data);
     resetForm(date);
   });
@@ -1247,6 +1256,7 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
     document.getElementById("f-place").value = "";
     document.getElementById("f-station").value = "";
     stationAutoFilled = false;
+    document.getElementById("f-taxi").value = "";
     nightsCtl.set(0);
     document.getElementById("f-purpose").value = "";
     document.getElementById("f-memo").value = "";
@@ -1269,6 +1279,7 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
     document.getElementById("f-station").value = v.station||"";
     stationAutoFilled = false;
     nightsCtl.set(v.nights||0);
+    document.getElementById("f-taxi").value = v.taxi ? v.taxi : "";
     document.getElementById("f-purpose").value = v.purpose||"";
     document.getElementById("f-memo").value = v.memo||"";
     currentImages = (v.images || []).slice();
@@ -1404,6 +1415,7 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
           '<span class="pref-tag">'+escapeHtml(v.pref||"")+'</span>'+
           (v.station ? '<span class="tag-station">🚉'+escapeHtml(v.station)+'</span>' : '')+
           nightTagHtml(v)+
+          (v.taxi ? '<span class="tag-taxi">🚕'+yen(v.taxi)+'</span>' : '')+
         '</div>'+
         (v.purpose ? '<div class="purpose">目的：'+escapeHtml(v.purpose)+'</div>' : '')+
         (v.memo ? '<div class="memo">'+linkifyMemo(v.memo)+'</div>' : '<div class="memo">（メモなし）</div>')+
@@ -1495,7 +1507,7 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
   }
 
   // ---------- CSV Export / Import ----------
-  const CSV_HEADERS = ["id","訪問日","訪問順","都道府県","分類","訪問先","最寄り駅","宿泊数","目的","メモ","登録日時"];
+  const CSV_HEADERS = ["id","訪問日","訪問順","都道府県","分類","訪問先","最寄り駅","宿泊数","タクシー代","目的","メモ","登録日時"];
 
   function csvField(val){
     const s = (val===undefined || val===null) ? "" : String(val);
@@ -1510,7 +1522,7 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
     arr.forEach(function(v){
       lines.push([
         csvField(v.id), csvField(v.date), csvField(v.order!=null ? v.order : ""), csvField(v.pref), csvField(v.category), csvField(v.place),
-        csvField(v.station||""), csvField(v.nights||0),
+        csvField(v.station||""), csvField(v.nights||0), csvField(v.taxi||0),
         csvField(v.purpose), csvField(v.memo), csvField(v.createdAt||"")
       ].join(","));
     });
@@ -1569,12 +1581,13 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
       const idxPlace = header.indexOf("訪問先")!==-1 ? header.indexOf("訪問先") : header.indexOf("拠点名");
       const idxStation = header.indexOf("最寄り駅");
       const idxNights = header.indexOf("宿泊数");
+      const idxTaxi = header.indexOf("タクシー代");
       const idxPurpose = header.indexOf("目的");
       const idxMemo = header.indexOf("メモ");
       const idxCreated = header.indexOf("登録日時");
 
       if(idxDate===-1 || idxPlace===-1){
-        showImportNote("列見出しが認識できませんでした。エクスポートしたCSVの形式（id,訪問日,訪問順,都道府県,分類,訪問先,最寄り駅,宿泊数,目的,メモ,登録日時）でご用意ください。");
+        showImportNote("列見出しが認識できませんでした。エクスポートしたCSVの形式（id,訪問日,訪問順,都道府県,分類,訪問先,最寄り駅,宿泊数,タクシー代,目的,メモ,登録日時）でご用意ください。");
         return;
       }
 
@@ -1593,12 +1606,14 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
         const station = idxStation!==-1 ? (r[idxStation]||"").trim() : "";
         const nightsRaw = idxNights!==-1 ? (r[idxNights]||"").trim() : "";
         const nights = nightsRaw && !isNaN(Number(nightsRaw)) ? Math.max(0, parseInt(nightsRaw,10)) : 0;
+        const taxiRaw = idxTaxi!==-1 ? (r[idxTaxi]||"").replace(/[,¥円\s]/g,"") : "";
+        const taxi = taxiRaw && !isNaN(Number(taxiRaw)) ? Math.max(0, parseInt(taxiRaw,10)) : 0;
         const purpose = idxPurpose!==-1 ? (r[idxPurpose]||"").trim() : "";
         const memo = idxMemo!==-1 ? (r[idxMemo]||"").trim() : "";
         const createdRaw = idxCreated!==-1 ? (r[idxCreated]||"").trim() : "";
         const createdAt = createdRaw && !isNaN(Number(createdRaw)) ? Number(createdRaw) : Date.now();
         const id = (idxId!==-1 && r[idxId] && r[idxId].trim()) ? r[idxId].trim() : genId();
-        updates[id] = { date: date, pref: pref, category: category, order: order, place: place, station: station, nights: nights, purpose: purpose, memo: memo, createdAt: createdAt };
+        updates[id] = { date: date, pref: pref, category: category, order: order, place: place, station: station, nights: nights, taxi: taxi, purpose: purpose, memo: memo, createdAt: createdAt };
         okCount++;
       }
 
@@ -1670,6 +1685,7 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
       const merged = Object.assign({}, keep.v, {
         station: keep.v.station || (rest.map(function(r){ return r.v.station; }).filter(Boolean)[0] || ""),
         nights: Math.max.apply(null, [keep.v.nights||0].concat(rest.map(function(r){ return r.v.nights||0; }))),
+        taxi: Math.max.apply(null, [keep.v.taxi||0].concat(rest.map(function(r){ return r.v.taxi||0; }))),
         purpose: uniq(purposes).join("／"),
         memo: uniq(memos).join("\n---\n"),
         images: uniq(allImages)
@@ -2450,9 +2466,9 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
         const st = v.station || placeStationMap[v.place] || "";
         const name = v.place;
         const last = stops[stops.length-1];
-        if(last && last.name===name && last.station===st && last.date===day.date) return;
+        if(last && last.name===name && last.station===st && last.date===day.date){ last.taxi += (v.taxi||0); return; }
         const zen = v.category===ZENPAKU;
-        stops.push({ name:name, station:st, zen:zen, label: (zen ? "【前泊移動】" : "")+(st ? name+"（"+st+"）" : name), fallback:!st, date:day.date });
+        stops.push({ name:name, station:st, zen:zen, taxi:(v.taxi||0), label: (zen ? "【前泊移動】" : "")+(st ? name+"（"+st+"）" : name), fallback:!st, date:day.date });
       });
     });
     return stops;
@@ -2491,13 +2507,17 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
     listEl.innerHTML = "";
     const tripN = units.filter(function(u){ return u.type==="trip"; }).length;
     document.getElementById("travelSum").textContent = units.length===0 ? "この月の申請対象はありません" :
-      "計"+units.length+"件（日帰り"+(units.length-tripN)+"件・宿泊出張"+tripN+"件）　申請済"+units.filter(function(u){ return travelClaims[claimKey(u)]; }).length+"件・未申請"+units.filter(function(u){ return !travelClaims[claimKey(u)]; }).length+"件";
+      "計"+units.length+"件（日帰り"+(units.length-tripN)+"件・宿泊出張"+tripN+"件）　申請済"+units.filter(function(u){ return travelClaims[claimKey(u)]; }).length+"件・未申請"+units.filter(function(u){ return !travelClaims[claimKey(u)]; }).length+"件"+(function(){
+      const t = units.reduce(function(a,u){ return a+buildRouteStops(u).reduce(function(b,st){ return b+(st.taxi||0); },0); },0);
+      return t ? "　🚕タクシー合計"+yen(t) : "";
+    })();
     units.forEach(function(u){
       const row = document.createElement("div");
       const claimed = !!travelClaims[claimKey(u)];
       row.className = "travel-row"+(u.type==="trip" ? " trip" : "")+(claimed ? " claimed" : "");
       const stops = buildRouteStops(u);
-      let html = '<div class="travel-head"><span>'+escapeHtml(unitLabel(u))+'</span>'+(u.start>todayStr() ? '<span class="tag-future">予定</span>' : '')+'<span class="head-btns">'+'<button class="route-copy-btn" type="button">ルートコピー</button>'+'<button class="claim-btn" type="button"></button></span></div><div class="travel-route">';
+      const taxiTotal = stops.reduce(function(a,st){ return a+(st.taxi||0); }, 0);
+      let html = '<div class="travel-head"><span>'+escapeHtml(unitLabel(u))+'</span>'+(u.start>todayStr() ? '<span class="tag-future">予定</span>' : '')+(taxiTotal ? '<span class="taxi-sum">🚕'+yen(taxiTotal)+'</span>' : '')+'<span class="head-btns">'+'<button class="route-copy-btn" type="button">ルートコピー</button>'+'<button class="claim-btn" type="button"></button></span></div><div class="travel-route">';
       html += '<span class="home">'+HOME_STATION+'</span>';
       let lastDate = null;
       stops.forEach(function(s){
@@ -2506,7 +2526,7 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
           html += '<span class="dmark">'+escapeHtml(fmtMD(s.date))+'</span>';
         }
         lastDate = s.date;
-        html += '<span class="st'+(s.fallback?' fallback':'')+'">'+(s.zen ? '<span class="zen-tag">前泊移動</span>' : '')+escapeHtml(s.name)+(s.station ? '<span class="stn">（'+escapeHtml(s.station)+'）</span>' : '')+'</span>';
+        html += '<span class="st'+(s.fallback?' fallback':'')+'">'+(s.zen ? '<span class="zen-tag">前泊移動</span>' : '')+escapeHtml(s.name)+(s.station ? '<span class="stn">（'+escapeHtml(s.station)+'）</span>' : '')+'</span>'+(s.taxi ? '<span class="taxi">🚕'+yen(s.taxi)+'</span>' : '');
       });
       html += '<span class="arrow">→</span><span class="home">'+HOME_STATION+'</span></div>';
       row.innerHTML = html;
