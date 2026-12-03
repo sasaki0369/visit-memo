@@ -286,6 +286,9 @@
   }
   .record-images{ display:none; flex-wrap:wrap; gap:8px; margin-top:8px; }
   .visit-item.open .record-images{ display:flex; }
+  .record-images .receipt-label{ flex:1 1 100%; font-size:11px; color:var(--ink-soft); }
+  .receipt-strip{ display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+  .receipt-strip img{ width:44px; height:44px; object-fit:cover; border-radius:6px; border:1px solid var(--line); cursor:pointer; }
   .record-images img{
     width:64px; height:64px; object-fit:cover; border-radius:8px; border:1px solid var(--line); cursor:pointer;
   }
@@ -455,6 +458,13 @@
       <div class="field">
         <label>タクシー代（円）<span style="font-weight:400;color:var(--ink-soft);"> 利用した場合のみ</span></label>
         <input type="number" id="f-taxi" inputmode="numeric" min="0" step="10" placeholder="例）1800">
+      </div>
+      <div class="field">
+        <label>タクシーのレシート画像<span style="font-weight:400;color:var(--ink-soft);"> 貼り付け／撮影／選択</span></label>
+        <div class="image-paste-area" id="receiptPasteArea" contenteditable="true"></div>
+        <div class="btn-row" style="margin-top:6px;"><button type="button" class="btn secondary block" id="receiptPickBtn">📷 撮影・画像を選択</button></div>
+        <input type="file" id="receiptFile" accept="image/*" multiple style="display:none;">
+        <div class="image-thumbs" id="receiptThumbs"></div>
       </div>
       <div class="field">
         <label>目的</label>
@@ -816,6 +826,7 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
         const v = Object.assign({}, visits[id]);
         if(v.images && v.images.length) v.imageCount = v.images.length;
         delete v.images;
+        delete v.receipts;
         slim[id] = v;
       });
       safeStorage.setItem(CACHE_KEY, JSON.stringify(slim));
@@ -1166,12 +1177,12 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
     });
   }
 
-  function compressImage(file, cb){
+  function compressImage(file, cb, maxDimOpt, qualityOpt){
     const reader = new FileReader();
     reader.onload = function(e){
       const img = new Image();
       img.onload = function(){
-        const maxDim = 1280;
+        const maxDim = maxDimOpt || 1280;
         let w = img.width, h = img.height;
         if(w>maxDim || h>maxDim){
           if(w>h){ h = Math.round(h*maxDim/w); w = maxDim; }
@@ -1181,7 +1192,7 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
         canvas.width = w; canvas.height = h;
         const ctx = canvas.getContext("2d");
         ctx.drawImage(img, 0, 0, w, h);
-        cb(canvas.toDataURL("image/jpeg", 0.7));
+        cb(canvas.toDataURL("image/jpeg", qualityOpt || 0.7));
       };
       img.onerror = function(){ cb(null); };
       img.src = e.target.result;
@@ -1211,6 +1222,51 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
     setTimeout(function(){ imagePasteArea.textContent = ""; }, 0);
   });
 
+  // ---------- タクシーのレシート画像 ----------
+  const receiptThumbs = document.getElementById("receiptThumbs");
+  const receiptPasteArea = document.getElementById("receiptPasteArea");
+  let currentReceipts = [];
+  function renderReceiptThumbs(){
+    receiptThumbs.innerHTML = "";
+    currentReceipts.forEach(function(src, idx){
+      const wrap = document.createElement("div");
+      wrap.className = "img-thumb";
+      const img = document.createElement("img");
+      img.src = src;
+      img.addEventListener("click", function(){ openLightbox(src); });
+      const rm = document.createElement("button");
+      rm.type = "button"; rm.className = "img-thumb-remove"; rm.textContent = "×";
+      rm.addEventListener("click", function(){ currentReceipts.splice(idx, 1); renderReceiptThumbs(); });
+      wrap.appendChild(img); wrap.appendChild(rm);
+      receiptThumbs.appendChild(wrap);
+    });
+  }
+  function addReceiptFile(file){
+    compressImage(file, function(dataUrl){
+      if(dataUrl){ currentReceipts.push(dataUrl); renderReceiptThumbs(); }
+    }, 1600, 0.75);
+  }
+  receiptPasteArea.addEventListener("paste", function(e){
+    const cd = e.clipboardData || window.clipboardData;
+    if(!cd){ return; }
+    const items = cd.items || [];
+    let found = false;
+    for(let i=0;i<items.length;i++){
+      if(items[i].type && items[i].type.indexOf("image")===0){
+        found = true;
+        const file = items[i].getAsFile();
+        if(file) addReceiptFile(file);
+      }
+    }
+    if(found) e.preventDefault();
+    setTimeout(function(){ receiptPasteArea.textContent = ""; }, 0);
+  });
+  document.getElementById("receiptPickBtn").addEventListener("click", function(){ document.getElementById("receiptFile").click(); });
+  document.getElementById("receiptFile").addEventListener("change", function(e){
+    Array.prototype.forEach.call(e.target.files || [], addReceiptFile);
+    e.target.value = "";
+  });
+
   document.getElementById("saveBtn").addEventListener("click", function(){
     const date = dateInput.value;
     const pref = prefSel.value;
@@ -1223,6 +1279,7 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
     const purpose = document.getElementById("f-purpose").value.trim();
     const memo = document.getElementById("f-memo").value.trim();
     const images = currentImages.slice();
+    const receipts = currentReceipts.slice();
     if(!date || !place){
       alert("訪問日と訪問先は必須です");
       return;
@@ -1239,7 +1296,7 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
     }
     if(!id) id = genId();
 
-    const data = { date: date, pref: pref, category: category, order: order, place: place, station: station, nights: nights, taxi: taxi, purpose: purpose, memo: memo, images: images, createdAt: (visits[id] && visits[id].createdAt) || Date.now() };
+    const data = { date: date, pref: pref, category: category, order: order, place: place, station: station, nights: nights, taxi: taxi, receipts: receipts, purpose: purpose, memo: memo, images: images, createdAt: (visits[id] && visits[id].createdAt) || Date.now() };
     upsertVisit(id, data);
     resetForm(date);
   });
@@ -1261,6 +1318,7 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
     document.getElementById("f-purpose").value = "";
     document.getElementById("f-memo").value = "";
     currentImages = [];
+    currentReceipts = []; renderReceiptThumbs();
     renderImageThumbs();
     suggestOrderForDate(dateInput.value);
   }
@@ -1283,6 +1341,7 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
     document.getElementById("f-purpose").value = v.purpose||"";
     document.getElementById("f-memo").value = v.memo||"";
     currentImages = (v.images || []).slice();
+    currentReceipts = (v.receipts || []).slice(); renderReceiptThumbs();
     renderImageThumbs();
     window.scrollTo({top:0, behavior:"smooth"});
   }
@@ -1402,6 +1461,9 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
       const canDown = dayList.length>1 && dayIdx > 0;
       const item = document.createElement("div");
       item.className = "visit-item"+(isFuture ? " future" : "")+(isToday ? " today" : "");
+      const receiptsHtml = (v.receipts && v.receipts.length)
+        ? '<div class="record-images receipts"><span class="receipt-label">🧾 レシート</span>'+v.receipts.map(function(src){ return '<img src="'+escapeHtml(src)+'">'; }).join("")+'</div>'
+        : "";
       const imagesHtml = (v.images && v.images.length)
         ? '<div class="record-images">'+v.images.map(function(src){ return '<img src="'+escapeHtml(src)+'">'; }).join("")+'</div>'
         : '';
@@ -1419,7 +1481,7 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
         '</div>'+
         (v.purpose ? '<div class="purpose">目的：'+escapeHtml(v.purpose)+'</div>' : '')+
         (v.memo ? '<div class="memo">'+linkifyMemo(v.memo)+'</div>' : '<div class="memo">（メモなし）</div>')+
-        imagesHtml+
+        imagesHtml+receiptsHtml+
         '<div class="actions">'+
           (canUp ? '<button class="btn secondary" data-act="up" title="同日内で上へ">▲</button>' : '')+
           (canDown ? '<button class="btn secondary" data-act="down" title="同日内で下へ">▼</button>' : '')+
@@ -1688,6 +1750,7 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
         taxi: Math.max.apply(null, [keep.v.taxi||0].concat(rest.map(function(r){ return r.v.taxi||0; }))),
         purpose: uniq(purposes).join("／"),
         memo: uniq(memos).join("\n---\n"),
+        receipts: uniq([].concat(keep.v.receipts||[], rest.reduce(function(a,r){ return a.concat(r.v.receipts||[]); }, []))),
         images: uniq(allImages)
       });
       plan.push({ keep: keep, remove: rest, merged: merged });
@@ -2529,7 +2592,13 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
         html += '<span class="st'+(s.fallback?' fallback':'')+'">'+(s.zen ? '<span class="zen-tag">前泊移動</span>' : '')+escapeHtml(s.name)+(s.station ? '<span class="stn">（'+escapeHtml(s.station)+'）</span>' : '')+'</span>'+(s.taxi ? '<span class="taxi">🚕'+yen(s.taxi)+'</span>' : '');
       });
       html += '<span class="arrow">→</span><span class="home">'+HOME_STATION+'</span></div>';
+      const rcpts = [];
+      u.days.forEach(function(day){ day.visits.forEach(function(v){ (v.receipts||[]).forEach(function(src){ rcpts.push(src); }); }); });
+      if(rcpts.length){
+        html += '<div class="receipt-strip"><span class="receipt-label" style="font-size:11px;color:var(--ink-soft);align-self:center;">🧾</span>'+rcpts.map(function(src){ return '<img src="'+escapeHtml(src)+'">'; }).join("")+'</div>';
+      }
       row.innerHTML = html;
+      row.querySelectorAll(".receipt-strip img").forEach(function(im){ im.addEventListener("click", function(){ openLightbox(im.src); }); });
       const rc = row.querySelector(".route-copy-btn");
       if(rc){
         rc.addEventListener("click", function(){
