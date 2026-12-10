@@ -478,7 +478,7 @@
           <button type="button" id="f-nights-btn" class="order-btn" data-value="0">0</button>
         </div>
       </div>
-      <div class="field">
+      <div class="field" id="hotelField" style="display:none;">
         <label>🏨 宿泊先ホテル<span style="font-weight:400;color:var(--ink-soft);"> 宿泊した日の記録に入力</span></label>
         <input type="text" id="f-hotel" list="hotelNameList" placeholder="例）〇〇ホテル 富山駅前">
         <datalist id="hotelNameList"></datalist>
@@ -1162,7 +1162,7 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
   const nightsCtl = (function(){
     const btn = document.getElementById("f-nights-btn");
     let pressTimer = null, longPressTriggered = false;
-    function setValue(v){ const n = Math.max(0, parseInt(v,10) || 0); btn.textContent = n; btn.dataset.value = n; }
+    function setValue(v){ const n = Math.max(0, parseInt(v,10) || 0); btn.textContent = n; btn.dataset.value = n; if(typeof updateHotelVisibility==="function") updateHotelVisibility(); }
     function getValue(){ return parseInt(btn.dataset.value, 10) || 0; }
     function clearTimer(){ if(pressTimer){ clearTimeout(pressTimer); pressTimer = null; } }
     btn.addEventListener("pointerdown", function(){
@@ -1348,6 +1348,17 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
       hotelRatingsEl.appendChild(row);
     });
   }
+  // ホテル欄は、宿泊が1以上／前泊／出張期間中の日／すでにホテルが入力済みのときだけ表示
+  function updateHotelVisibility(){
+    const dateV = dateInput.value;
+    const show = nightsCtl.get()>=1 ||
+      categorySel.value===ZENPAKU ||
+      !!document.getElementById("f-hotel").value.trim() ||
+      (!!dateV && !!findTripForDate(dateV));
+    document.getElementById("hotelField").style.display = show ? "" : "none";
+  }
+  categorySel.addEventListener("change", updateHotelVisibility);
+  dateInput.addEventListener("change", updateHotelVisibility);
   function setHotelRating(obj){ hotelRating = Object.assign({}, obj||{}); renderHotelRatingUI(); }
   renderHotelRatingUI();
 
@@ -1409,7 +1420,7 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
     const memo = document.getElementById("f-memo").value.trim();
     const images = currentImages.slice();
     const receipts = currentReceipts.slice();
-    const hotel = document.getElementById("f-hotel").value.trim();
+    const hotel = document.getElementById("hotelField").style.display==="none" ? "" : document.getElementById("f-hotel").value.trim();
     const hotelRatingData = hotel ? Object.assign({}, hotelRating) : {};
     if(!date || !place){
       alert("訪問日と訪問先は必須です");
@@ -1445,7 +1456,7 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
     document.getElementById("f-station").value = "";
     stationAutoFilled = false;
     document.getElementById("f-taxi").value = "";
-    document.getElementById("f-hotel").value = ""; setHotelRating({});
+    document.getElementById("f-hotel").value = ""; setHotelRating({}); updateHotelVisibility();
     nightsCtl.set(0);
     document.getElementById("f-purpose").value = "";
     document.getElementById("f-memo").value = "";
@@ -1470,7 +1481,7 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
     stationAutoFilled = false;
     nightsCtl.set(v.nights||0);
     document.getElementById("f-taxi").value = v.taxi ? v.taxi : "";
-    document.getElementById("f-hotel").value = v.hotel || ""; setHotelRating(v.hotelRating);
+    document.getElementById("f-hotel").value = v.hotel || ""; setHotelRating(v.hotelRating); updateHotelVisibility();
     document.getElementById("f-purpose").value = v.purpose||"";
     document.getElementById("f-memo").value = v.memo||"";
     currentImages = (v.images || []).slice();
