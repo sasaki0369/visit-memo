@@ -197,6 +197,24 @@
   .tag-taxi{ font-size:11px; font-weight:700; color:#7A5B12; background:#FBEFC8; border-radius:20px; padding:2px 9px; white-space:nowrap; }
   .travel-route .taxi{ font-size:11.5px; font-weight:700; color:#7A5B12; background:#FBEFC8; border-radius:4px; padding:0 5px; margin-left:3px; }
   .travel-head .taxi-sum{ font-size:12px; font-weight:700; color:#7A5B12; background:#FBEFC8; border-radius:20px; padding:2px 9px; }
+  .hotel-ratings{ margin-top:8px; border:1px solid var(--line); border-radius:10px; background:#fff; padding:4px 10px; }
+  .hr-row{ display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 0; border-bottom:1px dashed var(--line); }
+  .hr-row:last-child{ border-bottom:none; }
+  .hr-label{ font-size:13px; font-weight:700; }
+  .hr-stars button{ border:none; background:none; font-size:24px; line-height:1; color:#D8CFB8; padding:2px 3px; cursor:pointer; }
+  .hr-stars button.on{ color:var(--gold); }
+  .hr-yn button{ border:1px solid var(--line); background:#fff; color:var(--ink-soft); font-size:13px; font-weight:700; padding:5px 12px; border-radius:20px; margin-left:4px; cursor:pointer; }
+  .hr-yn button.on{ background:var(--accent); border-color:var(--accent); color:#fff; }
+  .hotel-card{ border:1px solid var(--line); border-radius:10px; background:#fff; padding:10px 12px; margin-top:8px; cursor:pointer; }
+  .hotel-card .hc-name{ font-weight:700; font-size:15px; }
+  .hotel-card .hc-meta{ font-size:12.5px; color:var(--ink-soft); margin-top:2px; }
+  .hotel-card .hc-chips{ display:flex; flex-wrap:wrap; gap:4px 6px; margin-top:6px; }
+  .hc-chip{ font-size:11.5px; background:var(--paper-deep); border-radius:20px; padding:2px 9px; white-space:nowrap; }
+  .hc-chip.overall{ background:#FBEFC8; color:#7A5B12; font-weight:700; }
+  .hotel-card .hc-stays{ display:none; margin-top:8px; border-top:1px dashed var(--line); padding-top:6px; font-size:12.5px; }
+  .hotel-card.open .hc-stays{ display:block; }
+  .hc-stay{ padding:3px 0; }
+  .tag-hotel{ font-size:11px; font-weight:700; color:#fff; background:#7A6A9B; border-radius:20px; padding:2px 9px; white-space:nowrap; }
   .tag-station{ font-size:11px; color:var(--ink-soft); border:1px solid var(--line); border-radius:20px; padding:1px 8px; white-space:nowrap; }
   .travel-row{ border:1px solid var(--line); border-radius:8px; padding:6px 8px; margin-bottom:6px; background:#fff; }
   .travel-row.trip{ border-left:4px solid #5B5F97; background:#F6F6FB; }
@@ -419,6 +437,7 @@
     <button class="tab-btn" data-tab="map">地図</button>
     <button class="tab-btn" data-tab="report">週報</button>
     <button class="tab-btn" data-tab="travel">旅費</button>
+    <button class="tab-btn" data-tab="hotel">ホテル</button>
   </nav>
 
   <!-- ============ 記録タブ ============ -->
@@ -458,6 +477,12 @@
           <label>宿泊数（泊）</label>
           <button type="button" id="f-nights-btn" class="order-btn" data-value="0">0</button>
         </div>
+      </div>
+      <div class="field">
+        <label>🏨 宿泊先ホテル<span style="font-weight:400;color:var(--ink-soft);"> 宿泊した日の記録に入力</span></label>
+        <input type="text" id="f-hotel" list="hotelNameList" placeholder="例）〇〇ホテル 富山駅前">
+        <datalist id="hotelNameList"></datalist>
+        <div class="hotel-ratings" id="hotelRatings"></div>
       </div>
       <div class="field">
         <label>タクシー代（円）<span style="font-weight:400;color:var(--ink-soft);"> 利用した場合のみ</span></label>
@@ -584,6 +609,28 @@
     <div class="card">
       <h2>週別集計（<span id="wYearLbl"></span>年度・分類別）</h2>
       <div class="table-scroll"><table class="agg cross-tab" id="tblWeek"><thead></thead><tbody></tbody></table></div>
+    </div>
+  </section>
+
+  <!-- ============ ホテルタブ ============ -->
+  <section class="tabpage" id="tab-hotel">
+    <div class="card">
+      <h2>宿泊ホテル一覧</h2>
+      <div class="stat-grid">
+        <div class="stat-box"><div class="num" id="hotelStatKinds">0</div><div class="lbl">ホテル数</div></div>
+        <div class="stat-box"><div class="num" id="hotelStatStays">0</div><div class="lbl">宿泊回数</div></div>
+        <div class="stat-box"><div class="num" id="hotelStatNights">0</div><div class="lbl">宿泊数（泊）</div></div>
+      </div>
+      <div class="field" style="margin-top:10px;">
+        <label>並び順</label>
+        <select id="hotelSort">
+          <option value="count">宿泊回数が多い順</option>
+          <option value="overall">総合評価が高い順</option>
+          <option value="recent">最近泊まった順</option>
+        </select>
+      </div>
+      <div class="agg-note">記録フォームの「宿泊先ホテル」を入力した記録が対象です。タップすると宿泊の履歴が開きます。評価は宿泊ごとの平均です。</div>
+      <div id="hotelList"></div>
     </div>
   </section>
 
@@ -1055,6 +1102,7 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
       if(btn.dataset.tab === "agg") renderAggregation();
       if(btn.dataset.tab === "map") renderMap();
       if(btn.dataset.tab === "travel") renderTravel();
+      if(btn.dataset.tab === "hotel") renderHotelTab();
       if(btn.dataset.tab === "report"){ renderReportSettings(); renderWeeklyReport(); }
     });
   });
@@ -1250,6 +1298,59 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
     setTimeout(function(){ imagePasteArea.textContent = ""; }, 0);
   });
 
+  // ---------- 宿泊先ホテルと評価 ----------
+  const HOTEL_FIELDS = [
+    { k:"room",       label:"部屋の広さ",     type:"star" },
+    { k:"bathToilet", label:"風呂・トイレ別", type:"yn", yes:"別", no:"一緒" },
+    { k:"bathWash",   label:"風呂・洗い場別", type:"yn", yes:"別", no:"一体" },
+    { k:"amenity",    label:"アメニティ",     type:"star" },
+    { k:"laundry",    label:"ランドリー",     type:"yn", yes:"あり", no:"なし" },
+    { k:"massage",    label:"マッサージ",     type:"yn", yes:"あり", no:"なし" },
+    { k:"breakfast",  label:"朝食",           type:"star" },
+    { k:"overall",    label:"総合",           type:"star" }
+  ];
+  let hotelRating = {};
+  const hotelRatingsEl = document.getElementById("hotelRatings");
+  function renderHotelRatingUI(){
+    hotelRatingsEl.innerHTML = "";
+    HOTEL_FIELDS.forEach(function(f){
+      const row = document.createElement("div");
+      row.className = "hr-row";
+      const lb = document.createElement("span");
+      lb.className = "hr-label"; lb.textContent = f.label;
+      const box = document.createElement("span");
+      if(f.type==="star"){
+        box.className = "hr-stars";
+        for(let i=1;i<=5;i++){
+          const b = document.createElement("button");
+          b.type = "button"; b.textContent = "★";
+          if((hotelRating[f.k]||0)>=i) b.classList.add("on");
+          b.addEventListener("click", function(){
+            if(hotelRating[f.k]===i) delete hotelRating[f.k]; else hotelRating[f.k] = i;
+            renderHotelRatingUI();
+          });
+          box.appendChild(b);
+        }
+      }else{
+        box.className = "hr-yn";
+        [[true,f.yes],[false,f.no]].forEach(function(o){
+          const b = document.createElement("button");
+          b.type = "button"; b.textContent = o[1];
+          if(hotelRating[f.k]===o[0]) b.classList.add("on");
+          b.addEventListener("click", function(){
+            if(hotelRating[f.k]===o[0]) delete hotelRating[f.k]; else hotelRating[f.k] = o[0];
+            renderHotelRatingUI();
+          });
+          box.appendChild(b);
+        });
+      }
+      row.appendChild(lb); row.appendChild(box);
+      hotelRatingsEl.appendChild(row);
+    });
+  }
+  function setHotelRating(obj){ hotelRating = Object.assign({}, obj||{}); renderHotelRatingUI(); }
+  renderHotelRatingUI();
+
   // ---------- タクシーのレシート画像 ----------
   const receiptThumbs = document.getElementById("receiptThumbs");
   const receiptPasteArea = document.getElementById("receiptPasteArea");
@@ -1308,6 +1409,8 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
     const memo = document.getElementById("f-memo").value.trim();
     const images = currentImages.slice();
     const receipts = currentReceipts.slice();
+    const hotel = document.getElementById("f-hotel").value.trim();
+    const hotelRatingData = hotel ? Object.assign({}, hotelRating) : {};
     if(!date || !place){
       alert("訪問日と訪問先は必須です");
       return;
@@ -1324,7 +1427,7 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
     }
     if(!id) id = genId();
 
-    const data = { date: date, pref: pref, category: category, order: order, place: place, station: station, nights: nights, taxi: taxi, receipts: receipts, purpose: purpose, memo: memo, images: images, createdAt: (visits[id] && visits[id].createdAt) || Date.now() };
+    const data = { date: date, pref: pref, category: category, order: order, place: place, station: station, nights: nights, taxi: taxi, receipts: receipts, hotel: hotel, hotelRating: hotelRatingData, purpose: purpose, memo: memo, images: images, createdAt: (visits[id] && visits[id].createdAt) || Date.now() };
     upsertVisit(id, data);
     resetForm(date);
   });
@@ -1342,6 +1445,7 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
     document.getElementById("f-station").value = "";
     stationAutoFilled = false;
     document.getElementById("f-taxi").value = "";
+    document.getElementById("f-hotel").value = ""; setHotelRating({});
     nightsCtl.set(0);
     document.getElementById("f-purpose").value = "";
     document.getElementById("f-memo").value = "";
@@ -1366,6 +1470,7 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
     stationAutoFilled = false;
     nightsCtl.set(v.nights||0);
     document.getElementById("f-taxi").value = v.taxi ? v.taxi : "";
+    document.getElementById("f-hotel").value = v.hotel || ""; setHotelRating(v.hotelRating);
     document.getElementById("f-purpose").value = v.purpose||"";
     document.getElementById("f-memo").value = v.memo||"";
     currentImages = (v.images || []).slice();
@@ -1506,6 +1611,7 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
           (v.station ? '<span class="tag-station">🚉'+escapeHtml(v.station)+'</span>' : '')+
           nightTagHtml(v)+
           (v.taxi ? '<span class="tag-taxi">🚕'+yen(v.taxi)+'</span>' : '')+
+          (v.hotel ? '<span class="tag-hotel">🏨'+escapeHtml(v.hotel)+'</span>' : '')+
         '</div>'+
         (v.purpose ? '<div class="purpose">目的：'+escapeHtml(v.purpose)+'</div>' : '')+
         (v.memo ? '<div class="memo">'+linkifyMemo(v.memo)+'</div>' : '<div class="memo">（メモなし）</div>')+
@@ -1597,7 +1703,13 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
   }
 
   // ---------- CSV Export / Import ----------
-  const CSV_HEADERS = ["id","訪問日","訪問順","都道府県","分類","訪問先","最寄り駅","宿泊数","タクシー代","目的","メモ","登録日時"];
+  function hrv(v, k){
+    const r = v.hotelRating || {};
+    if(r[k]===true) return 1;
+    if(r[k]===false) return 0;
+    return r[k]==null ? "" : r[k];
+  }
+  const CSV_HEADERS = ["id","訪問日","訪問順","都道府県","分類","訪問先","最寄り駅","宿泊数","タクシー代","宿泊先","評価_部屋の広さ","評価_風呂・トイレ別","評価_風呂・洗い場別","評価_アメニティ","評価_ランドリー","評価_マッサージ","評価_朝食","評価_総合","目的","メモ","登録日時"];
 
   function csvField(val){
     const s = (val===undefined || val===null) ? "" : String(val);
@@ -1613,6 +1725,8 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
       lines.push([
         csvField(v.id), csvField(v.date), csvField(v.order!=null ? v.order : ""), csvField(v.pref), csvField(v.category), csvField(v.place),
         csvField(v.station||""), csvField(v.nights||0), csvField(v.taxi||0),
+        csvField(v.hotel||""),
+        csvField(hrv(v,"room")), csvField(hrv(v,"bathToilet")), csvField(hrv(v,"bathWash")), csvField(hrv(v,"amenity")), csvField(hrv(v,"laundry")), csvField(hrv(v,"massage")), csvField(hrv(v,"breakfast")), csvField(hrv(v,"overall")),
         csvField(v.purpose), csvField(v.memo), csvField(v.createdAt||"")
       ].join(","));
     });
@@ -1672,12 +1786,15 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
       const idxStation = header.indexOf("最寄り駅");
       const idxNights = header.indexOf("宿泊数");
       const idxTaxi = header.indexOf("タクシー代");
+      const idxHotel = header.indexOf("宿泊先");
+      const idxHr = {};
+      HOTEL_FIELDS.forEach(function(f){ idxHr[f.k] = header.indexOf("評価_"+f.label); });
       const idxPurpose = header.indexOf("目的");
       const idxMemo = header.indexOf("メモ");
       const idxCreated = header.indexOf("登録日時");
 
       if(idxDate===-1 || idxPlace===-1){
-        showImportNote("列見出しが認識できませんでした。エクスポートしたCSVの形式（id,訪問日,訪問順,都道府県,分類,訪問先,最寄り駅,宿泊数,タクシー代,目的,メモ,登録日時）でご用意ください。");
+        showImportNote("列見出しが認識できませんでした。エクスポートしたCSVの形式（id,訪問日,訪問順,都道府県,分類,訪問先,最寄り駅,宿泊数,タクシー代,宿泊先,評価_…（8列）,目的,メモ,登録日時）でご用意ください。");
         return;
       }
 
@@ -1698,12 +1815,22 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
         const nights = nightsRaw && !isNaN(Number(nightsRaw)) ? Math.max(0, parseInt(nightsRaw,10)) : 0;
         const taxiRaw = idxTaxi!==-1 ? (r[idxTaxi]||"").replace(/[,¥円\s]/g,"") : "";
         const taxi = taxiRaw && !isNaN(Number(taxiRaw)) ? Math.max(0, parseInt(taxiRaw,10)) : 0;
+        const hotel = idxHotel!==-1 ? (r[idxHotel]||"").trim() : "";
+        const hotelRatingData = {};
+        if(hotel){
+          HOTEL_FIELDS.forEach(function(f){
+            const raw = idxHr[f.k]!==-1 ? (r[idxHr[f.k]]||"").trim() : "";
+            if(raw==="" || isNaN(Number(raw))) return;
+            if(f.type==="yn") hotelRatingData[f.k] = Number(raw)===1;
+            else hotelRatingData[f.k] = Math.min(5, Math.max(1, parseInt(raw,10)));
+          });
+        }
         const purpose = idxPurpose!==-1 ? (r[idxPurpose]||"").trim() : "";
         const memo = idxMemo!==-1 ? (r[idxMemo]||"").trim() : "";
         const createdRaw = idxCreated!==-1 ? (r[idxCreated]||"").trim() : "";
         const createdAt = createdRaw && !isNaN(Number(createdRaw)) ? Number(createdRaw) : Date.now();
         const id = (idxId!==-1 && r[idxId] && r[idxId].trim()) ? r[idxId].trim() : genId();
-        updates[id] = { date: date, pref: pref, category: category, order: order, place: place, station: station, nights: nights, taxi: taxi, purpose: purpose, memo: memo, createdAt: createdAt };
+        updates[id] = { date: date, pref: pref, category: category, order: order, place: place, station: station, nights: nights, taxi: taxi, hotel: hotel, hotelRating: hotelRatingData, purpose: purpose, memo: memo, createdAt: createdAt };
         okCount++;
       }
 
@@ -1775,6 +1902,8 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
       const merged = Object.assign({}, keep.v, {
         station: keep.v.station || (rest.map(function(r){ return r.v.station; }).filter(Boolean)[0] || ""),
         nights: Math.max.apply(null, [keep.v.nights||0].concat(rest.map(function(r){ return r.v.nights||0; }))),
+        hotel: keep.v.hotel || (rest.map(function(r){ return r.v.hotel; }).filter(Boolean)[0] || ""),
+        hotelRating: (keep.v.hotel ? keep.v.hotelRating : (rest.filter(function(r){ return r.v.hotel; }).map(function(r){ return r.v.hotelRating; })[0])) || {},
         taxi: Math.max.apply(null, [keep.v.taxi||0].concat(rest.map(function(r){ return r.v.taxi||0; }))),
         purpose: uniq(purposes).join("／"),
         memo: uniq(memos).join("\n---\n"),
@@ -2648,12 +2777,106 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
   document.getElementById("travelMonth").addEventListener("change", renderTravel);
   document.getElementById("travelSkipHq").addEventListener("change", renderTravel);
 
+  // 宿泊（ホテル記録）一覧。泊数は、同じ出張内の次のホテル記録の日（なければ出張最終日）までの日数
+  function collectStays(){
+    const trips = computeTrips();
+    const recs = Object.keys(visits).map(function(id){ return Object.assign({id:id}, visits[id]); })
+      .filter(function(v){ return v.hotel && v.date; })
+      .sort(function(a,b){ return a.date.localeCompare(b.date) || ((a.createdAt||0)-(b.createdAt||0)); });
+    return recs.map(function(v, i){
+      const trip = findTripForDate(v.date, trips);
+      let nights = 1;
+      if(trip){
+        const next = recs.slice(i+1).find(function(x){ return x.date>v.date && x.date<=trip.end; });
+        const endDate = next ? next.date : trip.end;
+        nights = Math.max(1, Math.round((new Date(endDate+"T00:00:00")-new Date(v.date+"T00:00:00"))/86400000));
+      }
+      return { hotel:v.hotel.trim(), date:v.date, nights:nights, rating:v.hotelRating||{} };
+    });
+  }
+  function avgOf(list, k){
+    const vals = list.map(function(st){ return st.rating[k]; }).filter(function(x){ return typeof x==="number"; });
+    return vals.length ? vals.reduce(function(a,b){return a+b;},0)/vals.length : null;
+  }
+  function ynOf(list, k){
+    const vals = list.map(function(st){ return st.rating[k]; }).filter(function(x){ return typeof x==="boolean"; });
+    return vals.length ? { yes:vals.filter(Boolean).length, n:vals.length } : null;
+  }
+  function ratingChipsHtml(list, singleStay){
+    let html = "";
+    HOTEL_FIELDS.forEach(function(f){
+      if(f.type==="star"){
+        const a = avgOf(list, f.k);
+        if(a!==null) html += '<span class="hc-chip'+(f.k==="overall"?' overall':'')+'">'+f.label+' ★'+(singleStay ? a : a.toFixed(1))+'</span>';
+      }else{
+        const y = ynOf(list, f.k);
+        if(y) html += '<span class="hc-chip">'+f.label+' '+(singleStay ? (y.yes ? f.yes : f.no) : f.yes+" "+y.yes+"/"+y.n)+'</span>';
+      }
+    });
+    return html || '<span class="hc-chip">評価なし</span>';
+  }
+  function renderHotelTab(){
+    const stays = collectStays();
+    const byHotel = {};
+    stays.forEach(function(st){ (byHotel[st.hotel] = byHotel[st.hotel] || []).push(st); });
+    const names = Object.keys(byHotel);
+    document.getElementById("hotelStatKinds").textContent = names.length;
+    document.getElementById("hotelStatStays").textContent = stays.length;
+    document.getElementById("hotelStatNights").textContent = stays.reduce(function(a,st){ return a+st.nights; },0);
+    const sort = document.getElementById("hotelSort").value;
+    names.sort(function(a,b){
+      const A = byHotel[a], B = byHotel[b];
+      if(sort==="overall"){
+        const x = avgOf(A,"overall"), y = avgOf(B,"overall");
+        if((y===null?-1:y)!==(x===null?-1:x)) return (y===null?-1:y)-(x===null?-1:x);
+      }else if(sort==="recent"){
+        const x = A[A.length-1].date, y = B[B.length-1].date;
+        if(x!==y) return y.localeCompare(x);
+      }
+      if(B.length!==A.length) return B.length-A.length;
+      return a.localeCompare(b);
+    });
+    const listEl = document.getElementById("hotelList");
+    listEl.innerHTML = "";
+    if(names.length===0){
+      listEl.innerHTML = '<div class="agg-note" style="margin-top:10px;">まだホテルの記録がありません。記録フォームの「宿泊先ホテル」に入力してください。</div>';
+      return;
+    }
+    names.forEach(function(name){
+      const list = byHotel[name];
+      const nights = list.reduce(function(a,st){ return a+st.nights; },0);
+      const card = document.createElement("div");
+      card.className = "hotel-card";
+      const stayHtml = list.slice().reverse().map(function(st){
+        return '<div class="hc-stay"><b>'+escapeHtml(fmtMD(st.date))+'</b>　'+st.nights+'泊<div class="hc-chips">'+ratingChipsHtml([st], true)+'</div></div>';
+      }).join("");
+      card.innerHTML = '<div class="hc-name">🏨 '+escapeHtml(name)+'</div>'+
+        '<div class="hc-meta">'+list.length+'回・'+nights+'泊　最終 '+escapeHtml(list[list.length-1].date)+'</div>'+
+        '<div class="hc-chips">'+ratingChipsHtml(list, false)+'</div>'+
+        '<div class="hc-stays">'+stayHtml+'</div>';
+      card.addEventListener("click", function(){ card.classList.toggle("open"); });
+      listEl.appendChild(card);
+    });
+  }
+  document.getElementById("hotelSort").addEventListener("change", renderHotelTab);
+  function renderHotelNameList(){
+    const counts = {};
+    Object.values(visits).forEach(function(v){ if(v && v.hotel) counts[v.hotel] = (counts[v.hotel]||0)+1; });
+    const dl = document.getElementById("hotelNameList");
+    dl.innerHTML = "";
+    Object.keys(counts).sort(function(a,b){ return counts[b]-counts[a]; }).forEach(function(n){
+      const o = document.createElement("option"); o.value = n; dl.appendChild(o);
+    });
+  }
+
   function renderAll(){
     renderPrefOptions();
     if(!editingId && !prefManuallySet) prefSel.value = getDefaultPref();
     renderFilterYearOptions();
     renderStationList();
+    renderHotelNameList();
     renderList();
+    if(document.getElementById("tab-hotel").classList.contains("active")) renderHotelTab();
     if(document.getElementById("tab-travel").classList.contains("active")) renderTravel();
     if(document.getElementById("tab-agg").classList.contains("active")) renderAggregation();
     if(document.getElementById("tab-map").classList.contains("active")) renderMap();
