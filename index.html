@@ -1356,7 +1356,14 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
       !!document.getElementById("f-hotel").value.trim() ||
       (!!dateV && !!findTripForDate(dateV));
     document.getElementById("hotelField").style.display = show ? "" : "none";
+    updateHotelRatingVisibility();
   }
+  // 評価項目は、ホテル名を入力したときだけ表示
+  function updateHotelRatingVisibility(){
+    hotelRatingsEl.style.display = document.getElementById("f-hotel").value.trim() ? "" : "none";
+  }
+  document.getElementById("f-hotel").addEventListener("input", updateHotelRatingVisibility);
+  document.getElementById("f-hotel").addEventListener("change", updateHotelRatingVisibility);
   categorySel.addEventListener("change", updateHotelVisibility);
   dateInput.addEventListener("change", updateHotelVisibility);
   function setHotelRating(obj){ hotelRating = Object.assign({}, obj||{}); renderHotelRatingUI(); }
