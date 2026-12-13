@@ -1125,6 +1125,7 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
       const n = Math.max(1, parseInt(v,10) || 1);
       btn.textContent = n;
       btn.dataset.value = n;
+      if(typeof applyHqDefaults==="function") applyHqDefaults(false);
     }
     function getValue(){
       return parseInt(btn.dataset.value, 10) || 1;
@@ -1162,7 +1163,7 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
   const nightsCtl = (function(){
     const btn = document.getElementById("f-nights-btn");
     let pressTimer = null, longPressTriggered = false;
-    function setValue(v){ const n = Math.max(0, parseInt(v,10) || 0); btn.textContent = n; btn.dataset.value = n; if(typeof updateHotelVisibility==="function") updateHotelVisibility(); }
+    function setValue(v){ const n = Math.max(0, parseInt(v,10) || 0); btn.textContent = n; btn.dataset.value = n; if(typeof updateHotelVisibility==="function") updateHotelVisibility(); if(typeof applyHqDefaults==="function") applyHqDefaults(false); }
     function getValue(){ return parseInt(btn.dataset.value, 10) || 0; }
     function clearTimer(){ if(pressTimer){ clearTimeout(pressTimer); pressTimer = null; } }
     btn.addEventListener("pointerdown", function(){
@@ -1189,7 +1190,45 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
   }
   dateInput.addEventListener("change", function(){
     if(!editingId) suggestOrderForDate(dateInput.value);
+    applyHqDefaults(false);
   });
+
+  // 分類「初台」：訪問先と最寄り駅を自動入力
+  // 最寄り駅は、日帰り／宿泊出張1日目で、その日の1レコード目なら「東京オペラシティ南」、それ以外は「初台」
+  var hqAuto = false;
+  const HQ_PLACE = "初台", HQ_STATION_FIRST = "東京オペラシティ南", HQ_STATION_OTHER = "初台";
+  function hqStationNow(){
+    const date = document.getElementById("f-date").value;
+    let firstOfDay = false;
+    try{ firstOfDay = orderCtl.get()===1; }catch(e){}
+    let day1 = true;
+    try{
+      if(nightsCtl.get()<1){
+        const trip = date ? findTripForDate(date) : null;
+        if(trip && date!==trip.start) day1 = false;   // 宿泊出張の2日目以降
+      }
+    }catch(e){}
+    return (firstOfDay && day1) ? HQ_STATION_FIRST : HQ_STATION_OTHER;
+  }
+  function applyHqDefaults(force){
+    const cat = document.getElementById("f-category");
+    if(!cat) return;
+    if(cat.value!=="初台"){
+      if(force && hqAuto){
+        document.getElementById("f-place").value = "";
+        document.getElementById("f-station").value = "";
+      }
+      if(force) hqAuto = false;
+      return;
+    }
+    if(!force && !hqAuto) return;
+    document.getElementById("f-place").value = HQ_PLACE;
+    document.getElementById("f-station").value = hqStationNow();
+    hqAuto = true;
+  }
+  document.getElementById("f-category").addEventListener("change", function(){ applyHqDefaults(true); });
+  document.getElementById("f-place").addEventListener("input", function(){ hqAuto = false; });
+  document.getElementById("f-station").addEventListener("input", function(){ hqAuto = false; });
 
   // ---------- 画像貼り付け・ライトボックス ----------
   const imagePasteArea = document.getElementById("imagePasteArea");
@@ -1471,12 +1510,15 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
     currentReceipts = []; renderReceiptThumbs();
     renderImageThumbs();
     suggestOrderForDate(dateInput.value);
+    hqAuto = false;
+    applyHqDefaults(true);
   }
 
   function startEdit(id){
     const v = visits[id];
     if(!v) return;
     editingId = id;
+    hqAuto = false;
     document.getElementById("formTitle").textContent = "訪問記録を編集";
     document.getElementById("cancelRow").style.display = "flex";
     dateInput.value = v.date;
