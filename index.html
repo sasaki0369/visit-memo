@@ -754,7 +754,9 @@ const CATEGORIES = ["初台","事業部","支店","集約組織","協力会社",
 const CATEGORIES_NO_HQ = CATEGORIES.filter(function(c){ return c !== "初台"; });
 // 前泊：旅費申請用の移動日の記録。訪問先としては集計・地図・週報に含めない
 const ZENPAKU = "前泊";
-const FORM_CATEGORIES = CATEGORIES.concat([ZENPAKU]);
+// 在宅：訪問ではないため、訪問回数の集計・地図・旅費には含めない（行動予定などには表示する）
+const ZAITAKU = "在宅";
+const FORM_CATEGORIES = CATEGORIES.concat([ZENPAKU, ZAITAKU]);
 const DEFAULT_REPORT_CONFIG = {
   startDate: "2026-04-01",
   baselineYear: "2025",
@@ -820,7 +822,7 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
     const trips = computeTrips();
     const seenTripPref = {};
     uniqueVisits(Object.values(visits)).forEach(function(v){
-      if(v.category===ZENPAKU) return;
+      if(v.category===ZENPAKU || v.category===ZAITAKU) return;
       if(excludeHq && v.category==="初台") return;
       if(!v.pref || !counts.hasOwnProperty(v.pref)) return;
       const trip = v.date ? findTripForDate(v.date, trips) : null;
@@ -2214,7 +2216,7 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
   }
 
   function renderAggregation(){
-    const arr = uniqueVisits(Object.values(visits)).filter(function(v){ return !!v.date && v.category && v.category !== "初台" && v.category !== ZENPAKU; });
+    const arr = uniqueVisits(Object.values(visits)).filter(function(v){ return !!v.date && v.category && v.category !== "初台" && v.category !== ZENPAKU && v.category !== ZAITAKU; });
 
     const fySet = new Set();
     Object.values(visits).forEach(function(v){ if(v.date) fySet.add(getFiscalYear(v.date)); });
@@ -2717,7 +2719,7 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
     const trips = computeTrips();
     const byDate = {};
     Object.values(visits).forEach(function(v){
-      if(!v || !v.date || !v.place) return;
+      if(!v || !v.date || !v.place || v.category===ZAITAKU) return;
       (byDate[v.date] = byDate[v.date] || []).push(v);
     });
     const units = [];
