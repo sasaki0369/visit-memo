@@ -2920,7 +2920,19 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
       listEl.appendChild(card);
     });
   }
-  document.getElementById("hotelSort").addEventListener("change", renderHotelTab);
+  // 並び順は前回の選択を端末に記憶する
+  const HOTEL_SORT_KEY = "houmonroku_hotelSort_v1";
+  (function(){
+    const sel = document.getElementById("hotelSort");
+    try{
+      const saved = safeStorage.getItem(HOTEL_SORT_KEY);
+      if(saved && Array.prototype.some.call(sel.options, function(o){ return o.value===saved; })) sel.value = saved;
+    }catch(e){}
+    sel.addEventListener("change", function(){
+      try{ safeStorage.setItem(HOTEL_SORT_KEY, sel.value); }catch(e){}
+      renderHotelTab();
+    });
+  })();
   function renderHotelNameList(){
     const counts = {};
     Object.values(visits).forEach(function(v){ if(v && v.hotel) counts[v.hotel] = (counts[v.hotel]||0)+1; });
