@@ -595,7 +595,7 @@
       <div class="stat-grid">
         <div class="stat-box"><div class="num" id="statTripCount">0</div><div class="lbl">宿泊出張回数</div></div>
         <div class="stat-box"><div class="num" id="statNightCount">0</div><div class="lbl">宿泊数（泊）</div></div>
-        <div class="stat-box"><div class="num" id="statTripAvg">0</div><div class="lbl">月平均宿泊回数</div></div>
+        <div class="stat-box"><div class="num" id="statTripAvg">0</div><div class="lbl">月平均宿泊日数（泊）</div></div>
       </div>
       <div class="table-scroll"><table class="agg cross-tab" id="tblTrip"><thead></thead><tbody></tbody></table></div>
       <div class="agg-note" style="margin-top:8px; margin-bottom:0;">※出発日の月に計上。連続する宿泊は1回の出張として数えます。<span id="tripAvgNote"></span></div>
@@ -2707,7 +2707,7 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
       : "";
     document.getElementById("statTripCount").textContent = tripTotal;
     document.getElementById("statNightCount").textContent = nightTotal;
-    document.getElementById("statTripAvg").textContent = (tripTotal/monthsElapsed).toFixed(2);
+    document.getElementById("statTripAvg").textContent = (nightTotal/monthsElapsed).toFixed(2);
     const table = document.getElementById("tblTrip");
     const thead = table.querySelector("thead"), tbody = table.querySelector("tbody");
     thead.innerHTML = "<tr><th></th>"+FISCAL_MONTH_LABELS.map(function(m){return "<th>"+m+"</th>";}).join("")+"<th class='total'>合計</th></tr>";
