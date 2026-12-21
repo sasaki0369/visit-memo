@@ -2693,10 +2693,9 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
     const nightTotal = nightCounts.reduce(function(a,b){return a+b;},0);
     const nowFy = getFiscalYear(todayStr());
     // 平均は、年度内で最初に記録のある月から（今年度は今月、過去年度は3月）までの月数で計算する
+    // 宿泊出張の記録が最初にある月から数える（訪問録の他の記録が4月からあっても影響させない）
     let firstDate = "";
-    Object.values(visits).forEach(function(v){
-      if(v && v.date && v.date>=range.start && v.date<=range.end && (!firstDate || v.date<firstDate)) firstDate = v.date;
-    });
+    trips.forEach(function(t){ if(!firstDate || t.start<firstDate) firstDate = t.start; });
     const startIdx = firstDate ? fiscalMonthIndex(firstDate) : 0;
     let endIdx;
     if(selFy===nowFy) endIdx = fiscalMonthIndex(todayStr());
@@ -2704,7 +2703,7 @@ const MAP_DATA = {"viewBox":[0,0,760,881.8],"paths":{"京都府":"M402.0,410.1L3
     else endIdx = startIdx;
     const monthsElapsed = Math.max(1, endIdx - startIdx + 1);
     document.getElementById("tripAvgNote").textContent = firstDate
-      ? "月平均は、記録のある最初の月（"+FISCAL_MONTH_LABELS[startIdx]+"）から"+monthsElapsed+"か月で計算"
+      ? "月平均は、宿泊出張の記録が始まった月（"+FISCAL_MONTH_LABELS[startIdx]+"）から"+monthsElapsed+"か月で計算"
       : "";
     document.getElementById("statTripCount").textContent = tripTotal;
     document.getElementById("statNightCount").textContent = nightTotal;
